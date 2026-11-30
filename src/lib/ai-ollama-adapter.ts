@@ -6,6 +6,7 @@
 // Set stream:false to get a single JSON object instead of NDJSON chunks.
 
 import type { AiMessage, AiProvider } from './ai-provider'
+import { captureAiGeneration, startAiGeneration } from './analytics'
 
 interface OllamaChatResponse {
   message: { role: string; content: string }
@@ -22,6 +23,7 @@ export class OllamaAdapter implements AiProvider {
   ) {}
 
   async chat(messages: AiMessage[], signal?: AbortSignal): Promise<string> {
+    const generation = startAiGeneration()
     const endpoint = `${this.baseUrl.replace(/\/+$/, '')}/api/chat`
 
     let res: Response
@@ -50,9 +52,18 @@ export class OllamaAdapter implements AiProvider {
     const data = (await res.json()) as OllamaChatResponse
     const content = data.message?.content
     if (!content) throw new Error('Empty response from Ollama')
+    captureAiGeneration({
+      context: generation,
+      model: this.model,
+      provider: 'ollama',
+      input: messages,
+      output: content,
+      stream: false,
+    })
     return content
   }
   async chatStream(messages: AiMessage[], onChunk: (chunk: string) => void, signal?: AbortSignal): Promise<void> {
+    const generation = startAiGeneration()
     const endpoint = `${this.baseUrl.replace(/\/+$/, '')}/api/chat`
     let res: Response
     try {
@@ -81,8 +92,12 @@ export class OllamaAdapter implements AiProvider {
     const reader = res.body.getReader()
     const decoder = new TextDecoder()
 
+    let output = ''
+    let firstTokenAt: number | undefined
+    let complete = false
+
     try {
-      while (true) {
+      while (!complete) {
         const { done, value } = await reader.read()
         if (done) break
 
@@ -94,9 +109,14 @@ export class OllamaAdapter implements AiProvider {
             const parsed = JSON.parse(line)
             const content = parsed.message?.content
             if (content) {
+              firstTokenAt ??= Date.now()
+              output += content
               onChunk(content)
             }
-            if (parsed.done) return
+            if (parsed.done) {
+              complete = true
+              break
+            }
           } catch {
             // Skip invalid JSON chunks
           }
@@ -105,4 +125,15 @@ export class OllamaAdapter implements AiProvider {
     } finally {
       reader.releaseLock()
     }
-  }}
+
+    captureAiGeneration({
+      context: generation,
+      model: this.model,
+      provider: 'ollama',
+      input: messages,
+      output,
+      stream: true,
+      firstTokenAt,
+    })
+  }
+}

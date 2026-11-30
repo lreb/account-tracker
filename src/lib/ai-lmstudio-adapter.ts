@@ -11,6 +11,7 @@
 // "output" IS an array of typed content blocks; we pick the first 'message' block.
 
 import type { AiMessage, AiProvider } from './ai-provider'
+import { captureAiGeneration, startAiGeneration } from './analytics'
 
 interface LmStudioResponseShape {
   output: Array<{ type: string; content: string }>
@@ -26,6 +27,7 @@ export class LmStudioAdapter implements AiProvider {
   ) {}
 
   async chat(messages: AiMessage[], signal?: AbortSignal): Promise<string> {
+    const generation = startAiGeneration()
     // Strip any trailing /api/v1 or /v1 segments the user may have typed in,
     // then append the canonical LM Studio chat path.
     const origin = this.baseUrl.replace(/\/(api\/v1|v1)\/?$/, '').replace(/\/+$/, '')
@@ -96,10 +98,19 @@ export class LmStudioAdapter implements AiProvider {
     const data = (await res.json()) as LmStudioResponseShape
     const content = data.output?.find((item) => item.type === 'message')?.content?.trim()
     if (!content) throw new Error('Empty response from LM Studio')
+    captureAiGeneration({
+      context: generation,
+      model: this.model,
+      provider: 'lm-studio',
+      input: messages,
+      output: content,
+      stream: false,
+    })
     return content
   }
 
   async chatStream(messages: AiMessage[], onChunk: (chunk: string) => void, signal?: AbortSignal): Promise<void> {
+    const generation = startAiGeneration()
     const origin = this.baseUrl.replace(/\/(api\/v1|v1)\/?$/, '').replace(/\/+$/, '')
     const endpoint = `${origin}/api/v1/chat`
 
@@ -163,8 +174,12 @@ export class LmStudioAdapter implements AiProvider {
     const reader = res.body.getReader()
     const decoder = new TextDecoder()
 
+    let output = ''
+    let firstTokenAt: number | undefined
+    let complete = false
+
     try {
-      while (true) {
+      while (!complete) {
         const { done, value } = await reader.read()
         if (done) break
 
@@ -173,16 +188,24 @@ export class LmStudioAdapter implements AiProvider {
 
         for (const line of lines) {
           const message = line.replace(/^data: /, '')
-          if (message === '[DONE]') return
+          if (message === '[DONE]') {
+            complete = true
+            break
+          }
 
           try {
             const parsed = JSON.parse(message)
             // LM Studio streaming returns { output: [{type: 'message', content: '...'}], done: boolean }
             const content = parsed.output?.find((item: { type: string; content: string }) => item.type === 'message')?.content
             if (content) {
+              firstTokenAt ??= Date.now()
+              output += content
               onChunk(content)
             }
-            if (parsed.done) return
+            if (parsed.done) {
+              complete = true
+              break
+            }
           } catch {
             // Skip invalid JSON chunks
           }
@@ -191,5 +214,15 @@ export class LmStudioAdapter implements AiProvider {
     } finally {
       reader.releaseLock()
     }
+
+    captureAiGeneration({
+      context: generation,
+      model: this.model,
+      provider: 'lm-studio',
+      input: messages,
+      output,
+      stream: true,
+      firstTokenAt,
+    })
   }
 }

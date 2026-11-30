@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { trackEvent } from '@/lib/analytics'
 
 const PWA_INSTALLED_KEY = 'pwa-installed'
 // Persisted for the lifetime of the OS-level app session so that navigations
@@ -235,7 +236,8 @@ export function usePWAInstall(): UsePWAInstallReturn {
       await prompt.prompt()
       // Outcome is informational only — definitive "installed" signal comes from the
       // appinstalled event listener above; do not set isInstalled here.
-      await prompt.userChoice
+      const { outcome } = await prompt.userChoice
+      trackEvent('pwa_install_prompt_completed', { outcome })
     } catch (err) {
       // Restore prompt so the user can retry if the browser rejects the call
       setDeferredPrompt(prompt)

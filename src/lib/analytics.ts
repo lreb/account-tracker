@@ -10,8 +10,8 @@ import type { TransactionType } from '@/types'
  *   account names, notes, descriptions, ids and free-form user input are
  *   prohibited (enforced by the typed event map below).
  * - Users stay anonymous: no identify(), no emails, no person properties.
- * - Autocapture, pageview capture and session recording are disabled; only
- *   explicit trackEvent() calls can ever send data.
+ * - PostHog's default autocapture, pageview capture and session recording
+ *   remain enabled alongside the explicitly allowlisted product events.
  * - The PostHog library is loaded lazily, and only when the user's
  *   `analyticsEnabled` setting is on (opt-out, Settings → Preferences) and a
  *   build-time VITE_POSTHOG_KEY exists. When disabled, no analytics code is
@@ -69,23 +69,45 @@ export interface AnalyticsEventProperties {
   export_completed: { format: 'csv' | 'json' }
   sync_started: { direction: 'backup' | 'restore' }
   ai_analysis_requested: { provider: string; scope: string }
+  account_created: undefined
+  category_created: undefined
+  label_created: undefined
+  exchange_rates_updated: { source: 'api' | 'manual' }
+  pwa_install_prompt_completed: { outcome: 'accepted' | 'dismissed' }
 }
 
 export type AnalyticsEventName = keyof AnalyticsEventProperties
 
-type PostHogClient = Pick<PostHog, 'init' | 'opt_in_capturing' | 'opt_out_capturing' | 'capture'>
+type PostHogClient = Pick<PostHog, 'init' | 'opt_in_capturing' | 'opt_out_capturing' | 'capture' | 'logger'>
 
-const DEFAULT_API_HOST = 'https://us.i.posthog.com'
+type AppLog = { message: string; attributes?: Record<string, string> }
 
 let client: PostHogClient | null = null
 let loading: Promise<void> | null = null
 let initialized = false
 let captureEnabled = false
 let appOpenedTracked = false
-const pendingEvents: { event: AnalyticsEventName; properties?: Record<string, unknown> }[] = []
+let aiSessionId: string | null = null
+const pendingEvents: { event: string; properties?: Record<string, unknown> }[] = []
+const pendingLogs: AppLog[] = []
+const emittedLifecycleLogs = new Set<string>()
 
-function posthogKey(): string | undefined {
-  return import.meta.env.VITE_POSTHOG_KEY || undefined
+// Financial prompts and completions can contain user-entered data, so keep
+// AI Observability content capture disabled while retaining trace metadata.
+const AI_OBSERVABILITY_PRIVACY_MODE = true
+
+function posthogConfig(): { key: string; host: string } | undefined {
+  const key = import.meta.env.VITE_POSTHOG_KEY
+  const host = import.meta.env.VITE_POSTHOG_HOST
+
+  if (key && host) return { key, host }
+
+  if (import.meta.env.DEV) {
+    const missingVariable = key ? 'VITE_POSTHOG_HOST' : 'VITE_POSTHOG_KEY'
+    throw new Error(`${missingVariable} variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once ${missingVariable} is configured`)
+  }
+
+  return undefined
 }
 
 function loadClient(): Promise<void> {
@@ -110,41 +132,55 @@ function loadClient(): Promise<void> {
  * loading are queued and flushed once it is ready.
  */
 export function initAnalytics(enabled: boolean): void {
-  const key = posthogKey()
-  if (!key) {
+  const config = posthogConfig()
+  if (!config) {
     captureEnabled = false
     pendingEvents.length = 0
+    pendingLogs.length = 0
     return
   }
   captureEnabled = enabled
   if (!enabled) {
     pendingEvents.length = 0
+    pendingLogs.length = 0
     if (initialized) client?.opt_out_capturing()
     return
   }
   void loadClient().then(() => {
     if (!client || !captureEnabled) return
     if (!initialized) {
-      client.init(key, {
-        api_host: import.meta.env.VITE_POSTHOG_HOST || DEFAULT_API_HOST,
-        // Privacy: disable every automatic capture mechanism so only the
-        // explicitly allowlisted events above are ever sent.
-        autocapture: false,
-        capture_pageview: false,
-        capture_pageleave: false,
-        disable_session_recording: true,
-        disable_surveys: true,
-        opt_out_capturing_by_default: true,
-        // Queue events locally while offline; flush when back online.
-        persistence: 'localStorage+cookie',
+      client.init(config.key, {
+        api_host: config.host,
+        defaults: '2026-08-30',
+        capture_exceptions: {
+          capture_unhandled_errors: true,
+          capture_unhandled_rejections: true,
+          capture_console_errors: false,
+        },
+        logs: {
+          serviceName: 'expense-tracking-web',
+          environment: import.meta.env.MODE,
+          serviceVersion: __APP_VERSION__,
+        },
       })
       initialized = true
     }
     client.opt_in_capturing()
     for (const { event, properties } of pendingEvents.splice(0)) {
-      client.capture(event, properties)
+      sendCapture(event, properties)
+    }
+    for (const { message, attributes } of pendingLogs.splice(0)) {
+      sendAppLog(message, attributes)
     }
   })
+}
+
+function sendCapture(event: string, properties?: Record<string, unknown>): void {
+  try {
+    client?.capture(event, properties)
+  } catch {
+    // PostHog capture must never interrupt the app's primary work.
+  }
 }
 
 export function trackEvent<K extends AnalyticsEventName>(
@@ -155,8 +191,106 @@ export function trackEvent<K extends AnalyticsEventName>(
 ): void {
   if (!captureEnabled) return
   const properties = args[0] as Record<string, unknown> | undefined
-  if (client) client.capture(event, properties)
+  if (client) sendCapture(event, properties)
   else pendingEvents.push({ event, properties })
+}
+
+/**
+ * Dedicated PostHog lifecycle logger. Existing console and application loggers
+ * are intentionally not forwarded, so every exported log line is declared here.
+ */
+function sendAppLog(message: string, attributes?: Record<string, string>): void {
+  try {
+    client?.logger.info(message, attributes)
+  } catch {
+    // Log delivery must never interrupt the app's primary work.
+  }
+}
+
+export function logAppLifecycle(message: string, attributes?: Record<string, string>): void {
+  if (!captureEnabled) return
+  const logKey = `${message}:${JSON.stringify(attributes)}`
+  if (emittedLifecycleLogs.has(logKey)) return
+  emittedLifecycleLogs.add(logKey)
+  if (client) sendAppLog(message, attributes)
+  else pendingLogs.push({ message, attributes })
+}
+
+export interface AiGenerationContext {
+  traceId: string
+  spanId: string
+  sessionId: string
+  startedAt: number
+}
+
+export interface AiGenerationCapture {
+  context: AiGenerationContext
+  model: string
+  provider: string
+  input: ReadonlyArray<{ role: string; content: string }>
+  output?: string
+  stream: boolean
+  firstTokenAt?: number
+}
+
+function createAiObservabilityId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `ai-${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
+
+/**
+ * Starts one AI Observability trace for an LLM turn. This browser-only app has
+ * no conversation or user identity, so its current page process is the AI
+ * session and PostHog's anonymous distinct id remains in use.
+ */
+export function startAiGeneration(): AiGenerationContext {
+  aiSessionId ??= createAiObservabilityId()
+  return {
+    traceId: createAiObservabilityId(),
+    spanId: createAiObservabilityId(),
+    sessionId: aiSessionId,
+    startedAt: Date.now(),
+  }
+}
+
+/** Captures a completed custom-provider LLM call without blocking the caller. */
+export function captureAiGeneration({
+  context,
+  model,
+  provider,
+  input,
+  output,
+  stream,
+  firstTokenAt,
+}: AiGenerationCapture): void {
+  if (!captureEnabled) return
+
+  const properties: Record<string, unknown> = {
+    $ai_trace_id: context.traceId,
+    $ai_session_id: context.sessionId,
+    $ai_span_id: context.spanId,
+    $ai_span_name: 'chat_completion',
+    $ai_model: model,
+    $ai_provider: provider,
+    $ai_latency: (Date.now() - context.startedAt) / 1000,
+    $ai_stream: stream,
+  }
+
+  if (stream && firstTokenAt !== undefined) {
+    properties.$ai_time_to_first_token = (firstTokenAt - context.startedAt) / 1000
+  }
+
+  if (!AI_OBSERVABILITY_PRIVACY_MODE) {
+    properties.$ai_input = input
+    if (output !== undefined) {
+      properties.$ai_output_choices = [{ role: 'assistant', content: output }]
+    }
+  }
+
+  if (client) sendCapture('$ai_generation', properties)
+  else pendingEvents.push({ event: '$ai_generation', properties })
 }
 
 /** Boot event. Guarded so React StrictMode's double effect doesn't double-count. */
@@ -229,5 +363,8 @@ export function __resetAnalyticsForTesting(): void {
   initialized = false
   captureEnabled = false
   appOpenedTracked = false
+  aiSessionId = null
   pendingEvents.length = 0
+  pendingLogs.length = 0
+  emittedLifecycleLogs.clear()
 }

@@ -13,7 +13,7 @@ import { useBudgetsStore } from '@/stores/budgets.store'
 import { useVehiclesStore } from '@/stores/vehicles.store'
 import { useSettingsStore } from '@/stores/settings.store'
 import { useLabelsStore } from '@/stores/labels.store'
-import { initAnalytics, trackAppOpened } from '@/lib/analytics'
+import { initAnalytics, logAppLifecycle, trackAppOpened } from '@/lib/analytics'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -82,6 +82,7 @@ export default function App() {
       const setupDone = await db.settings.get('initialSetupDone')
       if (setupDone?.value === '1') {
         await loadAllStores()
+        logAppLifecycle('application ready', { setup_state: 'complete' })
         setAppReady(true)
         return
       }
@@ -91,6 +92,7 @@ export default function App() {
       setInitialLanguage(savedLanguage?.value === 'es' ? 'es' : 'en')
       setInitialCurrency((savedCurrency?.value || 'USD').toUpperCase())
 
+      logAppLifecycle('initial setup required', { setup_state: 'required' })
       setRequiresInitialSetup(true)
       setAppReady(true)
     })()
@@ -110,6 +112,7 @@ export default function App() {
       }
 
       await loadAllStores()
+      logAppLifecycle('initial setup completed', { setup_state: 'complete' })
       setRequiresInitialSetup(false)
     } finally {
       setIsSavingSetup(false)

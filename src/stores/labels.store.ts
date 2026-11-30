@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { toast } from 'sonner'
 import { db } from '@/db'
+import { trackEvent } from '@/lib/analytics'
 import type { Label } from '@/types'
 
 interface LabelsState {
@@ -28,6 +29,7 @@ export const useLabelsStore = create<LabelsState>((set) => ({
     try {
       await db.labels.add(label)
       set((s) => ({ labels: [...s.labels, label] }))
+      trackEvent('label_created')
       toast.success('Label created')
     } catch (err) {
       console.error(err)
