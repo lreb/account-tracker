@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { toast } from 'sonner'
 import { db } from '@/db'
 import { createDefaultAccount, normalizeAccount } from '@/lib/accounts'
+import { trackEvent } from '@/lib/analytics'
 import type { Account } from '@/types'
 
 interface AccountsState {
@@ -37,6 +38,7 @@ export const useAccountsStore = create<AccountsState>((set) => ({
       const nextAccount = normalizeAccount(account)
       await db.accounts.add(nextAccount)
       set((s) => ({ accounts: [...s.accounts, nextAccount] }))
+      trackEvent('account_created')
       toast.success('Account added')
     } catch (err) {
       console.error(err)

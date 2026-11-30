@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { toast } from 'sonner'
 import { db } from '@/db'
 import { DEFAULT_CATEGORIES } from '@/lib/categories'
+import { trackEvent } from '@/lib/analytics'
 import type { Category } from '@/types'
 
 interface CategoriesState {
@@ -38,6 +39,7 @@ export const useCategoriesStore = create<CategoriesState>((set) => ({
     try {
       await db.categories.add(category)
       set((s) => ({ categories: [...s.categories, category] }))
+      trackEvent('category_created')
       toast.success('Category added')
     } catch (err) {
       console.error(err)

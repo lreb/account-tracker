@@ -1,7 +1,20 @@
 import type { AiMessage, AiProvider } from './ai-provider'
+import { captureAiGeneration, startAiGeneration } from './analytics'
 
 interface OpenAiResponseShape {
   choices: Array<{ message: { content: string } }>
+}
+
+function resolveProvider(baseUrl: string): string {
+  try {
+    const hostname = new URL(baseUrl).hostname
+    if (hostname === 'api.openai.com') return 'openai'
+    if (hostname.endsWith('.groq.com')) return 'groq'
+    if (hostname.endsWith('.together.xyz')) return 'together'
+  } catch {
+    // Keep an explicit compatible-provider label for custom endpoints.
+  }
+  return 'openai-compatible'
 }
 
 export class OpenAiCompatibleAdapter implements AiProvider {
@@ -15,6 +28,7 @@ export class OpenAiCompatibleAdapter implements AiProvider {
   ) {}
 
   async chat(messages: AiMessage[], signal?: AbortSignal): Promise<string> {
+    const generation = startAiGeneration()
     const endpoint = `${this.baseUrl.replace(/\/+$/, '')}/chat/completions`
     const trimmedApiKey = this.apiKey.trim()
     const headers: Record<string, string> = {
@@ -54,10 +68,19 @@ export class OpenAiCompatibleAdapter implements AiProvider {
     const data = (await res.json()) as OpenAiResponseShape
     const content = data.choices?.[0]?.message?.content
     if (!content) throw new Error('Empty response from AI provider')
+    captureAiGeneration({
+      context: generation,
+      model: this.model,
+      provider: resolveProvider(this.baseUrl),
+      input: messages,
+      output: content,
+      stream: false,
+    })
     return content
   }
 
   async chatStream(messages: AiMessage[], onChunk: (chunk: string) => void, signal?: AbortSignal): Promise<void> {
+    const generation = startAiGeneration()
     const endpoint = `${this.baseUrl.replace(/\/+$/, '')}/chat/completions`
     const trimmedApiKey = this.apiKey.trim()
     const headers: Record<string, string> = {
@@ -97,8 +120,12 @@ export class OpenAiCompatibleAdapter implements AiProvider {
     const reader = res.body.getReader()
     const decoder = new TextDecoder()
 
+    let output = ''
+    let firstTokenAt: number | undefined
+    let complete = false
+
     try {
-      while (true) {
+      while (!complete) {
         const { done, value } = await reader.read()
         if (done) break
 
@@ -107,12 +134,17 @@ export class OpenAiCompatibleAdapter implements AiProvider {
 
         for (const line of lines) {
           const message = line.replace(/^data: /, '')
-          if (message === '[DONE]') return
+          if (message === '[DONE]') {
+            complete = true
+            break
+          }
 
           try {
             const parsed = JSON.parse(message)
             const content = parsed.choices?.[0]?.delta?.content
             if (content) {
+              firstTokenAt ??= Date.now()
+              output += content
               onChunk(content)
             }
           } catch {
@@ -123,5 +155,15 @@ export class OpenAiCompatibleAdapter implements AiProvider {
     } finally {
       reader.releaseLock()
     }
+
+    captureAiGeneration({
+      context: generation,
+      model: this.model,
+      provider: resolveProvider(this.baseUrl),
+      input: messages,
+      output,
+      stream: true,
+      firstTokenAt,
+    })
   }
 }

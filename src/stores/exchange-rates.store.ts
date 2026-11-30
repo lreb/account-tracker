@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { toast } from 'sonner'
 import { v4 as uuid } from 'uuid'
 import { db } from '@/db'
+import { trackEvent } from '@/lib/analytics'
 import type { ExchangeRate } from '@/types'
 
 interface ExchangeRatesState {
@@ -66,6 +67,7 @@ export const useExchangeRatesStore = create<ExchangeRatesState>((set, get) => ({
 
       const updated = await db.exchangeRates.orderBy('date').reverse().toArray()
       set({ rates: updated })
+      trackEvent('exchange_rates_updated', { source: 'api' })
       toast.success(`Rates updated for ${today}`)
     } catch (err) {
       console.error(err)
@@ -94,6 +96,7 @@ export const useExchangeRatesStore = create<ExchangeRatesState>((set, get) => ({
       const newRate: ExchangeRate = { id: uuid(), ...rateData }
       await db.exchangeRates.add(newRate)
       set((s) => ({ rates: [newRate, ...s.rates] }))
+      trackEvent('exchange_rates_updated', { source: 'manual' })
       toast.success('Exchange rate added')
     } catch (err) {
       console.error(err)
