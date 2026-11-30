@@ -20,6 +20,8 @@ interface SettingsState {
   aiApiKey: string
   aiBaseUrl: string
   aiModel: string
+  /** Opt-out anonymous analytics toggle (ADR-010). Defaults to true. */
+  analyticsEnabled: boolean
   load: () => Promise<void>
   saveSetting: (key: string, value: string) => Promise<void>
 }
@@ -35,6 +37,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   aiApiKey: '',
   aiBaseUrl: 'https://api.openai.com/v1',
   aiModel: 'gpt-4o-mini',
+  analyticsEnabled: true,
 
   load: async () => {
     try {
@@ -51,6 +54,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
         aiApiKey: map['aiApiKey'] ?? '',
         aiBaseUrl: map['aiBaseUrl'] ?? 'https://api.openai.com/v1',
         aiModel: map['aiModel'] ?? 'gpt-4o-mini',
+        analyticsEnabled: map['analyticsEnabled'] !== '0',
       })
     } catch (err) {
       console.error(err)
@@ -71,6 +75,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
       else if (key === 'aiApiKey') set({ aiApiKey: value })
       else if (key === 'aiBaseUrl') set({ aiBaseUrl: value })
       else if (key === 'aiModel') set({ aiModel: value })
+      else if (key === 'analyticsEnabled') set({ analyticsEnabled: value === '1' })
     } catch (err) {
       console.error(err)
       toast.error('Failed to save setting')

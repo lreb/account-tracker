@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { toast } from 'sonner'
 import { db } from '@/db'
+import { trackEvent } from '@/lib/analytics'
 import type { Transaction } from '@/types'
 
 interface TransactionsState {
@@ -16,7 +17,7 @@ interface TransactionsState {
   removeLabelFromTransactions: (labelId: string) => Promise<void>
 }
 
-export const useTransactionsStore = create<TransactionsState>((set) => ({
+export const useTransactionsStore = create<TransactionsState>((set, get) => ({
   transactions: [],
   loading: false,
   revision: 0,
@@ -42,6 +43,7 @@ export const useTransactionsStore = create<TransactionsState>((set) => ({
     try {
       await db.transactions.add(transaction)
       set((s) => ({ transactions: [transaction, ...s.transactions], revision: s.revision + 1 }))
+      trackEvent('transaction_created', { kind: transaction.type })
       toast.success('Transaction added')
     } catch (err) {
       console.error(err)
@@ -51,11 +53,15 @@ export const useTransactionsStore = create<TransactionsState>((set) => ({
 
   update: async (transaction) => {
     try {
+      const prev = get().transactions.find((t) => t.id === transaction.id)
       await db.transactions.put(transaction)
       set((s) => ({
         transactions: s.transactions.map((t) => (t.id === transaction.id ? transaction : t)),
         revision: s.revision + 1,
       }))
+      if (transaction.status === 'cancelled' && prev?.status !== 'cancelled') {
+        trackEvent('transaction_cancelled', { kind: transaction.type })
+      }
       toast.success('Transaction updated')
     } catch (err) {
       console.error(err)

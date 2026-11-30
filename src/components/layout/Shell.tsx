@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
@@ -6,6 +6,7 @@ import Sidebar from './Sidebar'
 import Header from './Header'
 import ErrorBoundary from './ErrorBoundary'
 import { usePWAInstall } from '@/features/settings/hooks/usePWAInstall'
+import { resolveRouteName, trackEvent } from '@/lib/analytics'
 
 export default function Shell() {
   const { pathname } = useLocation()
@@ -13,6 +14,12 @@ export default function Shell() {
   const [bannerDismissed, setBannerDismissed] = useState(false)
   const { t } = useTranslation()
   const { isInstalled, isStandalone } = usePWAInstall()
+
+  // Anonymous route analytics (ADR-010): stable route names only, no ids.
+  useEffect(() => {
+    const route = resolveRouteName(pathname)
+    if (route) trackEvent('route_viewed', { route })
+  }, [pathname])
 
   // Show a banner only when the app is installed on the home screen but the user
   // accidentally opened a browser tab instead of launching the standalone PWA.

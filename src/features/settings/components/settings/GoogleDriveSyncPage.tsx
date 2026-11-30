@@ -18,6 +18,7 @@ import {
   buildFullBackup,
   parseBackupFile, restoreFromBackup,
 } from '@/lib/backup'
+import { trackEvent } from '@/lib/analytics'
 import {
   isGoogleDriveConfigured, isSignedInToGoogle,
   startGoogleSignIn, signOutOfGoogle,
@@ -102,6 +103,7 @@ export default function GoogleDriveSyncPage() {
     try {
       const backup = await buildFullBackup()
       await uploadBackupToDrive(JSON.stringify(backup, null, 2))
+      trackEvent('sync_started', { direction: 'backup' })
       toast.success(t('settings.driveBackupSuccess'))
     } catch (err) {
       console.error(err)
@@ -121,6 +123,7 @@ export default function GoogleDriveSyncPage() {
         const backup = parseBackupFile(text)
         await restoreFromBackup(backup)
         await reloadAll()
+        trackEvent('sync_started', { direction: 'restore' })
         toast.success(t('settings.jsonRestoreSuccess'))
       } catch (err) {
         console.error(err)

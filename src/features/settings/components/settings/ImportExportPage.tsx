@@ -19,6 +19,7 @@ import { useVehiclesStore } from '@/stores/vehicles.store'
 import { useSettingsStore } from '@/stores/settings.store'
 import { useExchangeRatesStore } from '@/stores/exchange-rates.store'
 import { exportTransactionsCsv, parseTransactionsCsv } from '@/lib/csv'
+import { trackEvent } from '@/lib/analytics'
 import {
   buildFullBackup, downloadBackupFile,
   parseBackupFile, restoreFromBackup, resetApp,
@@ -71,6 +72,7 @@ export default function ImportExportPage() {
     if (transactions.length === 0) { toast.error(t('settings.noDataToExport')); return }
     const filename = `transactions_${format(new Date(), 'yyyy-MM-dd')}.csv`
     exportTransactionsCsv(transactions, accounts, labels, filename)
+    trackEvent('export_completed', { format: 'csv' })
     toast.success(t('settings.exportSuccess', { count: transactions.length }))
   }
 
@@ -101,6 +103,7 @@ export default function ImportExportPage() {
         if (newTxs.length > 0) {
           const extrasSummary = t('settings.csvImportCreatedRefs', { accounts: accountsToCreate.length, categories: categoriesToCreate.length, labels: labelsToCreate.length })
           const duplicateSummary = duplicates > 0 ? ` ${t('settings.csvImportDuplicates', { count: duplicates })}` : ''
+          trackEvent('import_completed', { format: 'csv', count: newTxs.length })
           toast.success(`${t('settings.csvImportSuccess', { count: newTxs.length })} ${extrasSummary}${duplicateSummary}`.trim())
         } else if (duplicates > 0) {
           toast.error(t('settings.csvImportDuplicatesOnly', { count: duplicates }))
@@ -126,6 +129,7 @@ export default function ImportExportPage() {
       const backup = await buildFullBackup()
       const filename = `expense-backup_${format(new Date(), 'yyyy-MM-dd')}.json`
       downloadBackupFile(backup, filename)
+      trackEvent('export_completed', { format: 'json' })
       toast.success(t('settings.jsonExportSuccess'))
     } catch (err) {
       console.error(err)
@@ -149,6 +153,7 @@ export default function ImportExportPage() {
           try {
             await restoreFromBackup(backup)
             await reloadAll()
+            trackEvent('import_completed', { format: 'json' })
             toast.success(t('settings.jsonRestoreSuccess'))
           } catch (err) {
             console.error(err)

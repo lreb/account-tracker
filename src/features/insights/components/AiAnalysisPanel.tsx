@@ -24,6 +24,7 @@ import { useAiAnalysesStore } from '@/stores/ai-analyses.store'
 import { AI_PROVIDER_OPTIONS, createAiProvider } from '@/lib/ai-provider'
 import type { AiProviderConfig } from '@/lib/ai-provider'
 import { buildFinancialSummary, summaryToPrompt } from '@/lib/ai-financial-summary'
+import { trackEvent } from '@/lib/analytics'
 import { Button } from '@/components/ui/button'
 
 const SYSTEM_PROMPT = `You are a highly skilled personal finance analyst with expertise in budgeting, expense tracking, and financial planning. Your role is to provide clear, actionable insights based on aggregated financial data, focusing on identifying budget overruns, unusual spending patterns, and opportunities for savings. 
@@ -183,6 +184,7 @@ export default function AiAnalysisPanel() {
     setCachedAnalysis(null)
     const ctrl = new AbortController()
     abortRef.current = ctrl
+    trackEvent('ai_analysis_requested', { provider: providerOption.value, scope: String(scope) })
 
     try {
       const { start, end } = getScopeRange(scope)

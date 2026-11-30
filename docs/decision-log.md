@@ -14,6 +14,7 @@ Only decisions that constrain future implementation belong here. Detailed implem
 | 007 | BYOK, provider-agnostic AI | Accepted |
 | 008 | Manual historical compaction | Accepted, supersedes automatic deletion |
 | 009 | Vite PWA Plugin owns manifest and service worker | Accepted |
+| 010 | Anonymous allowlisted PostHog analytics | Accepted |
 
 ## ADR-001: Local-first, offline-first PWA
 All core data and processing remain on device. No backend is required. External services are optional and user-triggered.
@@ -43,6 +44,19 @@ A year is eligible when `year <= currentUTCYear - 5`, matching `getCompactableTr
 
 ## ADR-009: Plugin-owned PWA artifacts
 `vite-plugin-pwa` generates the manifest and service worker. A hand-authored `public/manifest.webmanifest` is prohibited because it can collide with generated output.
+
+## ADR-010: Anonymous allowlisted PostHog analytics
+Status: accepted.
+
+Product analytics are collected through `posthog-js` and the single wrapper `src/lib/analytics.ts`. Constraints:
+
+- Opt-out model, decided 2026-11-10. The user-facing setting `analyticsEnabled` (Settings → Preferences) defaults to on and stops all collection when turned off.
+- Events come from a typed allowlist (`AnalyticsEventProperties`). Permitted properties are coarse enums, counts and app metadata (app version, locale, PWA mode). Amounts, account names, notes, descriptions, record ids and free-form user input are prohibited.
+- Users remain anonymous: no `identify()`, no emails, no person properties.
+- Autocapture, pageview capture and session recording are disabled. Only explicit `trackEvent()` calls send data, and nothing is sent without a build-time `VITE_POSTHOG_KEY`.
+- Collection is disabled automatically in tests and local development unless the key is configured.
+
+This decision supersedes the blanket telemetry prohibition previously stated in `docs/security.md`, which now points here. Remote error reporting remains out of scope.
 
 ## Superseded decisions
 - Automatic daily deletion after seven years: superseded by ADR-008.
