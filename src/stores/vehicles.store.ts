@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { toast } from 'sonner'
 import { db } from '@/db'
+import { trackEvent } from '@/lib/analytics'
 import { useTransactionsStore } from './transactions.store'
 import type { Vehicle, FuelLog, VehicleService, Transaction } from '@/types'
 
@@ -45,6 +46,7 @@ export const useVehiclesStore = create<VehiclesState>((set) => ({
     try {
       await db.vehicles.add(vehicle)
       set((s) => ({ vehicles: [...s.vehicles, vehicle] }))
+      trackEvent('vehicle_created')
       toast.success('Vehicle added')
     } catch (err) {
       console.error(err)
@@ -126,6 +128,7 @@ export const useVehiclesStore = create<VehiclesState>((set) => ({
     try {
       await db.fuelLogs.add(fuelLog)
       set((s) => ({ fuelLogs: [fuelLog, ...s.fuelLogs] }))
+      trackEvent('fuel_log_created')
       toast.success('Fuel log added')
     } catch (err) {
       console.error(err)
@@ -170,6 +173,7 @@ export const useVehiclesStore = create<VehiclesState>((set) => ({
     try {
       await db.vehicleServices.add(service)
       set((s) => ({ vehicleServices: [service, ...s.vehicleServices] }))
+      trackEvent('service_created')
       toast.success('Service record added')
     } catch (err) {
       console.error(err)

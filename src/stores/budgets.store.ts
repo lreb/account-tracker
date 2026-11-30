@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { toast } from 'sonner'
 import { db } from '@/db'
+import { trackEvent } from '@/lib/analytics'
 import type { Budget } from '@/types'
 
 interface BudgetsState {
@@ -28,6 +29,7 @@ export const useBudgetsStore = create<BudgetsState>((set) => ({
     try {
       await db.budgets.add(budget)
       set((s) => ({ budgets: [...s.budgets, budget] }))
+      trackEvent('budget_created')
       toast.success('Budget created')
     } catch (err) {
       console.error(err)

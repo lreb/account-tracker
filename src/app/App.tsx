@@ -13,6 +13,7 @@ import { useBudgetsStore } from '@/stores/budgets.store'
 import { useVehiclesStore } from '@/stores/vehicles.store'
 import { useSettingsStore } from '@/stores/settings.store'
 import { useLabelsStore } from '@/stores/labels.store'
+import { initAnalytics, trackAppOpened } from '@/lib/analytics'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -72,6 +73,11 @@ export default function App() {
   useEffect(() => {
     void (async () => {
       await loadSettings()
+
+      // Drive anonymous analytics from the persisted opt-out setting (ADR-010)
+      // before any event can be captured.
+      initAnalytics(useSettingsStore.getState().analyticsEnabled)
+      trackAppOpened(i18n.language)
 
       const setupDone = await db.settings.get('initialSetupDone')
       if (setupDone?.value === '1') {

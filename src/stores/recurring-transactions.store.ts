@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { toast } from 'sonner'
 import { db } from '@/db'
+import { trackEvent } from '@/lib/analytics'
 import type { RecurringTransaction } from '@/types'
 
 interface RecurringTransactionsState {
@@ -39,6 +40,7 @@ export const useRecurringTransactionsStore = create<RecurringTransactionsState>(
           a.nextDueDate.localeCompare(b.nextDueDate),
         ),
       }))
+      trackEvent('reminder_created')
       toast.success('Reminder added')
     } catch (err) {
       console.error(err)

@@ -11,7 +11,8 @@ No data leaves the device without an explicit user action. Approved transmission
 - currency code/date requests to Frankfurter;
 - user-triggered backup or restore with the selected cloud provider;
 - sanitized aggregate AI analysis;
-- user-triggered export.
+- user-triggered export;
+- anonymous, allowlisted product analytics events to PostHog per ADR-010 (opt-out in Settings → Preferences; no financial data).
 
 ## AI keys
 AI keys are stored locally in IndexedDB settings. They are excluded from exports, backups, logs, diagnostics and UI error messages. They are sent only as authorization material to the configured provider.
@@ -25,7 +26,7 @@ Use OAuth 2.0 Authorization Code with PKCE for public clients. Do not embed clie
 - Prohibit `eval` and `Function`.
 - Use HTTPS, except explicit localhost development integrations.
 - Sanitize errors before user display and logging.
-- Do not add telemetry, analytics or remote error reporting without an explicit opt-in ADR.
+- Do not add telemetry, analytics or remote error reporting outside the accepted ADR-010 scope (anonymous, allowlisted, opt-out PostHog events via `src/lib/analytics.ts`). Remote error reporting remains prohibited.
 
 ## Logging
 Permitted logs contain technical operation names and non-sensitive identifiers when needed. Prohibited logs include record payloads, amounts, names, descriptions, notes, tokens, keys and provider responses containing user data.
