@@ -1,5 +1,6 @@
 import { db } from '@/db'
 import { isTransactionForVisiblePrimaryAccount } from './accounts'
+import { convertToBase } from './currency'
 import { getPeriodRange } from './dates'
 import type { Budget } from '@/types'
 
@@ -27,14 +28,14 @@ export async function getBudgetUsage(
   const transactions = await db.transactions
     .where('categoryId')
     .equals(budget.categoryId)
-    .filter(t => t.type === 'expense' && t.date >= startStr && t.date <= endStr)
+    .filter(t => t.type === 'expense' && t.status !== 'cancelled' && t.date >= startStr && t.date <= endStr)
     .toArray()
 
   const spent = transactions.reduce((sum, transaction) => {
     if (visibleAccountIds && !isTransactionForVisiblePrimaryAccount(transaction, visibleAccountIds)) {
       return sum
     }
-    return sum + transaction.amount
+    return sum + convertToBase(transaction.amount, transaction.exchangeRate ?? 1)
   }, 0)
 
   // Rollover: calculate previous period's unspent balance
@@ -47,14 +48,14 @@ export async function getBudgetUsage(
     const prevTransactions = await db.transactions
       .where('categoryId')
       .equals(budget.categoryId)
-      .filter(t => t.type === 'expense' && t.date >= prevStartStr && t.date <= prevEndStr)
+      .filter(t => t.type === 'expense' && t.status !== 'cancelled' && t.date >= prevStartStr && t.date <= prevEndStr)
       .toArray()
 
     const prevSpent = prevTransactions.reduce((sum, transaction) => {
       if (visibleAccountIds && !isTransactionForVisiblePrimaryAccount(transaction, visibleAccountIds)) {
         return sum
       }
-      return sum + transaction.amount
+      return sum + convertToBase(transaction.amount, transaction.exchangeRate ?? 1)
     }, 0)
 
     const prevUnspent = budget.amount - prevSpent
