@@ -33,6 +33,7 @@ import { BalanceSheetDetailFiltersSheet } from './BalanceSheetDetailFiltersSheet
 import { EMPTY_FILTERS, type DetailFilters } from './balance-sheet-detail-filters.types'
 import { sortTransactionsNewestFirst } from '@/lib/transactions'
 import { getTransactionPresentation } from '../lib/transaction-presentation'
+import CreditCardSummary from '@/components/credit-card/CreditCardSummary'
 
 // Persists scroll position across navigation (e.g. edit → back).
 let persistedScrollOffset: number = 0
@@ -266,6 +267,8 @@ export default function BalanceSheetDetailPage() {
             </div>
           </div>
         </div>
+
+        <CreditCardSummary account={account} signedBalance={currentBalance} />
 
       </div>
 

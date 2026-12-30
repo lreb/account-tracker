@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Globe, ArrowLeft, BarChart3 } from 'lucide-react'
+import { Globe, ArrowLeft, BarChart3, Bell } from 'lucide-react'
 import i18n from '@/i18n'
 
 import { useSettingsStore } from '@/stores/settings.store'
@@ -19,7 +19,14 @@ import {
 export default function PreferencesPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { saveSetting, language, baseCurrency, analyticsEnabled } = useSettingsStore()
+  const {
+    saveSetting,
+    language,
+    baseCurrency,
+    analyticsEnabled,
+    creditCardNotificationsEnabled,
+    creditCardNotificationLeadDays,
+  } = useSettingsStore()
 
   async function handleLanguageChange(lang: string) {
     await saveSetting('language', lang)
@@ -35,6 +42,15 @@ export default function PreferencesPage() {
   async function handleAnalyticsToggle(next: boolean) {
     await saveSetting('analyticsEnabled', next ? '1' : '0')
     initAnalytics(next)
+  }
+
+  async function handleCreditCardNotificationsToggle(next: boolean) {
+    await saveSetting('creditCardNotificationsEnabled', next ? '1' : '0')
+  }
+
+  async function handleCreditCardLeadDaysChange(value: string) {
+    const days = Math.min(30, Math.max(0, Math.round(Number(value) || 0)))
+    await saveSetting('creditCardNotificationLeadDays', String(days))
   }
 
   return (
@@ -71,6 +87,40 @@ export default function PreferencesPage() {
               )}
             </button>
           ))}
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 px-1">{t('settings.sectionCreditCardNotifications')}</p>
+        <div className="space-y-3 rounded-2xl border bg-white p-3">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={creditCardNotificationsEnabled}
+            onClick={() => { void handleCreditCardNotificationsToggle(!creditCardNotificationsEnabled) }}
+            className="flex w-full items-center gap-3 text-left"
+          >
+            <Bell size={18} className="text-gray-500 shrink-0" />
+            <span className="flex-1 min-w-0">
+              <Label className="cursor-pointer block truncate">{t('settings.creditCardNotificationsTitle')}</Label>
+              <span className="mt-0.5 block text-xs font-normal leading-snug text-gray-500">{t('settings.creditCardNotificationsDescription')}</span>
+            </span>
+            <span className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full ${creditCardNotificationsEnabled ? 'bg-indigo-600' : 'bg-gray-200'}`}>
+              <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow ${creditCardNotificationsEnabled ? 'translate-x-4' : 'translate-x-0.5'}`} />
+            </span>
+          </button>
+          <div className="space-y-1">
+            <Label htmlFor="credit-card-notification-lead-days">{t('settings.creditCardNotificationLeadDays')}</Label>
+            <input
+              id="credit-card-notification-lead-days"
+              type="number"
+              min="0"
+              max="30"
+              value={creditCardNotificationLeadDays}
+              onChange={(event) => { void handleCreditCardLeadDaysChange(event.target.value) }}
+              className="h-9 w-full rounded-md border bg-white px-3 text-sm"
+            />
+          </div>
         </div>
       </div>
 

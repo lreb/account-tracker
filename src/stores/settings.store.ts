@@ -22,6 +22,8 @@ interface SettingsState {
   aiModel: string
   /** Opt-out anonymous analytics toggle (ADR-010). Defaults to true. */
   analyticsEnabled: boolean
+  creditCardNotificationsEnabled: boolean
+  creditCardNotificationLeadDays: number
   load: () => Promise<void>
   saveSetting: (key: string, value: string) => Promise<void>
 }
@@ -38,6 +40,8 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   aiBaseUrl: 'https://api.openai.com/v1',
   aiModel: 'gpt-4o-mini',
   analyticsEnabled: true,
+  creditCardNotificationsEnabled: true,
+  creditCardNotificationLeadDays: 7,
 
   load: async () => {
     try {
@@ -55,6 +59,8 @@ export const useSettingsStore = create<SettingsState>((set) => ({
         aiBaseUrl: map['aiBaseUrl'] ?? 'https://api.openai.com/v1',
         aiModel: map['aiModel'] ?? 'gpt-4o-mini',
         analyticsEnabled: map['analyticsEnabled'] !== '0',
+        creditCardNotificationsEnabled: map['creditCardNotificationsEnabled'] !== '0',
+        creditCardNotificationLeadDays: Math.max(0, Number(map['creditCardNotificationLeadDays'] ?? 7) || 7),
       })
     } catch (err) {
       console.error(err)
@@ -76,6 +82,10 @@ export const useSettingsStore = create<SettingsState>((set) => ({
       else if (key === 'aiBaseUrl') set({ aiBaseUrl: value })
       else if (key === 'aiModel') set({ aiModel: value })
       else if (key === 'analyticsEnabled') set({ analyticsEnabled: value === '1' })
+      else if (key === 'creditCardNotificationsEnabled') set({ creditCardNotificationsEnabled: value === '1' })
+      else if (key === 'creditCardNotificationLeadDays') {
+        set({ creditCardNotificationLeadDays: Math.max(0, Number(value) || 7) })
+      }
     } catch (err) {
       console.error(err)
       toast.error('Failed to save setting')

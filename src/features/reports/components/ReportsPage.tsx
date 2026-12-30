@@ -40,6 +40,7 @@ import { CategoryExpensesByCategoryReport } from './CategoryExpensesByCategoryRe
 import { CategoryIncomesByCategoryReport } from './CategoryIncomesByCategoryReport'
 import { LabelReport } from './LabelReport'
 import { AccountPerformanceChart } from './AccountPerformanceChart'
+import { CreditCardReport } from './CreditCardReport'
 import { type AccountPerformanceInterval } from '../lib/account-performance'
 
 import {
@@ -62,6 +63,7 @@ const REPORT_TAB_TRANSLATION_KEY = {
   accounts: 'accounts',
   cashflow: 'cashFlow',
   labels: 'labelsTab',
+  creditCards: 'creditCards',
 } as const
 
 
@@ -162,7 +164,7 @@ export default function ReportsPage() {
   const [customTo, setCustomTo] = useState(format(endOfMonth(new Date()), 'yyyy-MM-dd'))
   const [filterAccount, setFilterAccount] = useState<string>('all')
   const [filterLabelIds, setFilterLabelIds] = useState<string[]>([])
-  const [activeTab, setActiveTab] = useState<'overview' | 'category' | 'accounts' | 'cashflow' | 'labels'>('overview')
+  const [activeTab, setActiveTab] = useState<'overview' | 'category' | 'accounts' | 'cashflow' | 'labels' | 'creditCards'>('overview')
   const [performanceInterval, setPerformanceInterval] = useState<AccountPerformanceInterval>('1y')
   const [performanceAccountIds, setPerformanceAccountIds] = useState<string[]>([])
   useEffect(() => { void loadExchangeRates() }, [loadExchangeRates])
@@ -246,7 +248,7 @@ export default function ReportsPage() {
 
       {/* ── Tab navigation ───────────────────────────────────────────────── */}
       <div className="flex gap-1 flex-wrap rounded-xl bg-gray-100 p-1">
-        {(['overview', 'category', 'accounts', 'cashflow', 'labels'] as const).map((tab) => (
+        {(['overview', 'category', 'accounts', 'cashflow', 'labels', 'creditCards'] as const).map((tab) => (
           <button
             key={tab}
             type="button"
@@ -502,6 +504,10 @@ export default function ReportsPage() {
             </table>
           </div>
         </div>
+      )}
+
+      {activeTab === 'creditCards' && (
+        <CreditCardReport accounts={activeAccounts} transactions={transactions} />
       )}
     </div>
   )
