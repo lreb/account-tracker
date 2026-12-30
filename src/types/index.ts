@@ -38,6 +38,24 @@ export interface Account {
   currency: string            // ISO 4217
   hidden?: boolean            // excluded from app totals and account selectors
   cancelled?: boolean         // closed/cancelled account — excluded from all calculations
+  creditLimit?: number        // credit-card limit in integer minor units
+  statementClosingDay?: number // credit-card statement closing day, 1–31
+  paymentDueDay?: number      // credit-card payment due day, 1–31
+}
+
+export type CreditCardNotificationEventType =
+  | 'closing-soon'
+  | 'closing-today'
+  | 'due-soon'
+  | 'due-today'
+  | 'overdue'
+
+export interface CreditCardNotificationEvent {
+  id: string
+  accountId: string
+  cycleKey: string
+  eventType: CreditCardNotificationEventType
+  createdAt: string
 }
 
 export interface Category {

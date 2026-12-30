@@ -14,6 +14,7 @@ import { getAccountBalanceAtDate, buildAccountRunningBalanceMap } from '@/lib/ba
 import { sortTransactionsNewestFirst } from '@/lib/transactions'
 import type { Transaction } from '@/types'
 import { db } from '@/db'
+import CreditCardSummary from '@/components/credit-card/CreditCardSummary'
 import { TransactionList } from './TransactionList'
 import DueRemindersSection from '@/features/reminders/components/DueRemindersSection'
 import {
@@ -63,6 +64,10 @@ export default function TransactionListPage() {
   )
 
   const [searchParams] = useSearchParams()
+  const contextAccount = useMemo(
+    () => accounts.find((account) => account.id === searchParams.get('accountId')) ?? null,
+    [accounts, searchParams],
+  )
 
   // ── Seed initial filter + quick-range state from URL params or session ────
 
@@ -155,6 +160,7 @@ export default function TransactionListPage() {
 
   return (
     <>
+      {contextAccount && <CreditCardSummary account={contextAccount} signedBalance={balances.get(contextAccount.id) ?? contextAccount.openingBalance} compact />}
       <DueRemindersSection />
       <TransactionList
         transactions={visibleTransactions}

@@ -9,6 +9,7 @@ import { useAccountsStore } from '@/stores/accounts.store'
 import { useBudgetsStore } from '@/stores/budgets.store'
 import { useCategoriesStore } from '@/stores/categories.store'
 import { useSettingsStore } from '@/stores/settings.store'
+import { useBalancesStore } from '@/stores/balances.store'
 import {
   getActiveAccounts,
   getActiveAccountIds,
@@ -32,6 +33,8 @@ import {
 } from '@/components/ui/select'
 import { ComputingOverlay } from '@/components/ui/computing-overlay'
 import { Input } from '@/components/ui/input'
+import CreditCardSummary from '@/components/credit-card/CreditCardSummary'
+import { isCreditCardAccount } from '@/lib/credit-cards'
 
 export default function DashboardPage() {
   const { t } = useTranslation()
@@ -51,7 +54,9 @@ export default function DashboardPage() {
   const { budgets } = useBudgetsStore()
   const { categories } = useCategoriesStore()
   const { baseCurrency } = useSettingsStore()
+  const { balances: accountBalances } = useBalancesStore()
   const activeAccounts = useMemo(() => getActiveAccounts(accounts), [accounts])
+  const creditCards = useMemo(() => activeAccounts.filter(isCreditCardAccount), [activeAccounts])
   const activeAccountIds = useMemo(() => getActiveAccountIds(accounts), [accounts])
   // Only show transactions from active (non-hidden, non-cancelled) accounts.
   const visibleTransactions = useMemo(
@@ -219,6 +224,19 @@ export default function DashboardPage() {
         <p className="text-3xl font-bold mt-1">{formatCurrency(netWorth, baseCurrency)}</p>
         <p className="text-xs opacity-60 mt-1">{activeAccounts.length} {activeAccounts.length !== 1 ? t('dashboard.accounts') : t('dashboard.account')}</p>
       </div>
+
+      {creditCards.length > 0 && (
+        <section className="space-y-3">
+          {creditCards.map((card) => (
+            <CreditCardSummary
+              key={card.id}
+              account={card}
+              signedBalance={accountBalances.get(card.id) ?? card.openingBalance}
+              compact
+            />
+          ))}
+        </section>
+      )}
 
       {/* ── Summary period picker + income/expenses/net ──────────────── */}
       <div className="space-y-3">

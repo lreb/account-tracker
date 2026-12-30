@@ -13,6 +13,7 @@ import type {
   Transaction,
   Vehicle,
   VehicleService,
+  CreditCardNotificationEvent,
 } from '@/types'
 
 class ExpenseTrackingDB extends Dexie {
@@ -28,6 +29,7 @@ class ExpenseTrackingDB extends Dexie {
   vehicleServices!: Table<VehicleService, string>
   recurringTransactions!: Table<RecurringTransaction, string>
   aiAnalyses!: Table<AiAnalysis, string>
+  creditCardNotificationEvents!: Table<CreditCardNotificationEvent, string>
 
   constructor() {
     super('ExpenseTracking')
@@ -90,6 +92,10 @@ class ExpenseTrackingDB extends Dexie {
     // Version 9: add aiAnalyses table for AI analysis history and caching
     this.version(9).stores({
       aiAnalyses: 'id, period, createdAt',
+    })
+    // Version 10: credit-card billing notification event deduplication
+    this.version(10).stores({
+      creditCardNotificationEvents: 'id, accountId, cycleKey, eventType, createdAt',
     })
   }
 }

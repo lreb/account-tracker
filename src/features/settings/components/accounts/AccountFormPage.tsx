@@ -66,6 +66,7 @@ export default function AccountFormPage() {
 
   const watchType = watch('type')
   const watchSubtype = watch('subtype') ?? ''
+  const isCreditCard = watchType === 'liability' && watchSubtype === 'credit-card'
   const subtypeOptions = ACCOUNT_SUBTYPE_OPTIONS_BY_TYPE[watchType]
 
   useEffect(() => {
@@ -77,7 +78,14 @@ export default function AccountFormPage() {
         currency: editing.currency,
         hidden: editing.hidden ?? false,
         cancelled: editing.cancelled ?? false,
-        openingBalance: (editing.openingBalance / 100).toFixed(2),
+        openingBalance: (
+          (editing.type === 'liability' && editing.subtype === 'credit-card'
+            ? Math.abs(editing.openingBalance)
+            : editing.openingBalance) / 100
+        ).toFixed(2),
+        creditLimit: editing.creditLimit == null ? '' : (editing.creditLimit / 100).toFixed(2),
+        statementClosingDay: editing.statementClosingDay?.toString() ?? '',
+        paymentDueDay: editing.paymentDueDay?.toString() ?? '',
       })
       return
     }
@@ -90,6 +98,9 @@ export default function AccountFormPage() {
       hidden: false,
       cancelled: false,
       openingBalance: '0',
+      creditLimit: '',
+      statementClosingDay: '',
+      paymentDueDay: '',
     })
   }, [editing, reset, baseCurrency])
 
@@ -100,11 +111,23 @@ export default function AccountFormPage() {
   }, [editing, id, isEditing, navigate])
 
   const onSubmit = async (values: AccountFormValues) => {
-    const balanceCents = Math.round(parseFloat(values.openingBalance) * 100)
+    const enteredBalanceCents = Math.round(parseFloat(values.openingBalance) * 100)
+    const balanceCents = values.type === 'liability' && values.subtype === 'credit-card'
+      ? -Math.abs(enteredBalanceCents)
+      : enteredBalanceCents
     const payload = {
       ...values,
       subtype: values.subtype ?? '',
       openingBalance: balanceCents,
+      creditLimit: values.type === 'liability' && values.subtype === 'credit-card'
+        ? Math.round(parseFloat(values.creditLimit || '0') * 100)
+        : undefined,
+      statementClosingDay: values.type === 'liability' && values.subtype === 'credit-card'
+        ? Number(values.statementClosingDay)
+        : undefined,
+      paymentDueDay: values.type === 'liability' && values.subtype === 'credit-card'
+        ? Number(values.paymentDueDay)
+        : undefined,
     }
 
     if (editing) {
@@ -156,6 +179,30 @@ export default function AccountFormPage() {
           <Input id="name" placeholder={t('accounts.namePlaceholder')} {...register('name')} />
           {errors.name && <p className="text-xs text-red-500">{t(errors.name.message!)}</p>}
         </div>
+
+        {isCreditCard && (
+          <div className="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/50 p-3">
+            <p className="text-sm font-semibold text-indigo-900">{t('accounts.creditCardConfiguration')}</p>
+            <div className="space-y-1">
+              <Label htmlFor="creditLimit">{t('accounts.creditLimit')}</Label>
+              <Input id="creditLimit" type="number" min="0" step="0.01" inputMode="decimal" {...register('creditLimit')} />
+              {errors.creditLimit && <p className="text-xs text-red-500">{t(errors.creditLimit.message!)}</p>}
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="statementClosingDay">{t('accounts.statementClosingDay')}</Label>
+                <Input id="statementClosingDay" type="number" min="1" max="31" step="1" inputMode="numeric" {...register('statementClosingDay')} />
+                {errors.statementClosingDay && <p className="text-xs text-red-500">{t(errors.statementClosingDay.message!)}</p>}
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="paymentDueDay">{t('accounts.paymentDueDay')}</Label>
+                <Input id="paymentDueDay" type="number" min="1" max="31" step="1" inputMode="numeric" {...register('paymentDueDay')} />
+                {errors.paymentDueDay && <p className="text-xs text-red-500">{t(errors.paymentDueDay.message!)}</p>}
+              </div>
+            </div>
+            <p className="text-xs text-indigo-700">{t('accounts.creditCardDatesHint')}</p>
+          </div>
+        )}
 
         <div className="space-y-1">
           <Label>{t('accounts.type')} <span className="text-red-500">*</span></Label>
@@ -227,7 +274,7 @@ export default function AccountFormPage() {
         </div>
 
         <div className="space-y-1">
-          <Label htmlFor="openingBalance">{t('accounts.openingBalance')}</Label>
+          <Label htmlFor="openingBalance">{t(isCreditCard ? 'accounts.openingOutstandingBalance' : 'accounts.openingBalance')}</Label>
           <Input
             id="openingBalance"
             type="number"
