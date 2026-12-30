@@ -176,10 +176,10 @@ describe('Sidebar', () => {
         'https://www.gnu.org/licenses/gpl-3.0.html',
       )
       expect(
-        screen.getByText('https://www.facware.com/products/expense-tracking.html'),
+        screen.getByText('https://web-expense-tracking.facware.com/'),
       ).toHaveAttribute(
         'href',
-        'https://www.facware.com/products/expense-tracking.html',
+        'https://web-expense-tracking.facware.com/',
       )
       expect(screen.getByText('Luis Raúl Espinoza Barboza')).toHaveAttribute(
         'href',

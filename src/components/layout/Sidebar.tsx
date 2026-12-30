@@ -21,6 +21,15 @@ import {
   Info,
 } from 'lucide-react'
 import { useVehiclesStore } from '@/stores/vehicles.store'
+import {
+  CONTACT_EMAIL,
+  CREATOR_LINKEDIN_URL,
+  CREATOR_NAME,
+  CREATOR_SITE_URL,
+  LICENSE_NAME,
+  LICENSE_URL,
+  OFFICIAL_PAGE_URL,
+} from '@/constants/application'
 import SidebarGoogleAuthSection from './SidebarGoogleAuthSection'
 import {
   Dialog,
@@ -29,15 +38,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-
-const CREATOR_NAME = 'Luis Raúl Espinoza Barboza'
-const CREATOR_LINKEDIN_URL =
-  'https://www.linkedin.com/in/luis-ra%C3%BAl-espinoza-barboza-5b767751/'
-const CREATOR_SITE_URL = 'https://www.facware.com'
-const CONTACT_EMAIL = 'luis.espinoza@facware.com'
-const OFFICIAL_PAGE_URL = 'https://www.facware.com/products/expense-tracking.html'
-const LICENSE_URL = 'https://www.gnu.org/licenses/gpl-3.0.html'
-const LICENSE_NAME = 'GPL-3.0-only'
 
 interface SidebarProps {
   open: boolean
